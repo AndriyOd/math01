@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тренажёр по математике</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <header>
+        <div id="datetime"></div>
+        <button id="generate-btn">Сгенерировать</button>
+    </header>
+
+    <main>
+        <h1>Тренажёр по сложению и вычитанию</h1>
+        <div id="examples"></div>
+        <button id="check-btn">Проверить</button>
+    </main>
+
+    <script>
+        const examplesContainer = document.getElementById('examples');
+        const generateBtn = document.getElementById('generate-btn');
+        const checkBtn = document.getElementById('check-btn');
+        const datetime = document.getElementById('datetime');
+
+        function updateDateTime() {
+            const now = new Date();
+            datetime.textContent = now.toLocaleString('ru-RU');
+        }
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
+
+        function randomNum(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        // Функция генерации одного примера
+        function createExample() {
+            let a = randomNum(0, 100);
+            let b = randomNum(0, 100);
+            let op = Math.random() < 0.5 ? '+' : '-';
+            if (op === '-') {
+                if (a < b) [a, b] = [b, a];
+            } else if (a + b > 200) {
+                a = randomNum(0, 100);
+                b = randomNum(0, 100 - a / 2);
+            }
+
+            const example = document.createElement('div');
+            example.className = 'example';
+            example.dataset.correct = op === '+' ? (a + b) : (a - b);
+            example.dataset.previous = '[]';
+
+            const index = examplesContainer.children.length + 1; // номер примера
+            example.innerHTML = `
+                <span class="number">${index}.</span>
+                <span class="expr">${a} ${op} ${b} = </span>
+                <input type="number" class="answer" />
+                <span class="result"></span>
+                <span class="previous"></span>
+            `;
+            examplesContainer.appendChild(example);
+        }
+
+        function generateExamples() {
+            examplesContainer.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                createExample();
+            }
+
+            addInputHandlers();
+        }
+
+        function addInputHandlers() {
+            const inputs = document.querySelectorAll('.answer');
+            inputs.forEach((input, index) => {
+                input.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter') {
+                        event.preventDefault();
+                        if (index < inputs.length - 1) {
+                            inputs[index + 1].focus();
+                        } else {
+                            checkBtn.click();
+                        }
+                    }
+                });
+            });
+
+            if (inputs.length > 0) {
+                inputs[0].focus();
+            }
+        }
+
+        function checkAnswers() {
+            const examples = document.querySelectorAll('.example');
+            let newExampleAdded = false; // чтобы добавить только один новый пример за проверку
+            examples.forEach(ex => {
+                const correct = +ex.dataset.correct;
+                const answerField = ex.querySelector('.answer');
+                const resultSpan = ex.querySelector('.result');
+                const prevSpan = ex.querySelector('.previous');
+
+                const userAnswer = answerField.value.trim() === '' ? NaN : +answerField.value;
+                let previousAnswers = JSON.parse(ex.dataset.previous);
+
+                resultSpan.textContent = '';
+                prevSpan.innerHTML = '';
+
+                if (!Number.isNaN(userAnswer) && userAnswer !== correct && !previousAnswers.includes(userAnswer)) {
+                    previousAnswers.push(userAnswer);
+                    // добавляем новый пример только один раз при первой ошибке
+                    if (!newExampleAdded) {
+                        createExample();
+                        newExampleAdded = true;
+                    }
+                }
+
+                ex.dataset.previous = JSON.stringify(previousAnswers);
+
+                if (userAnswer === correct) {
+                    resultSpan.textContent = '✔';
+                    resultSpan.className = 'result correct';
+                } else {
+                    resultSpan.textContent = '✘';
+                    resultSpan.className = 'result incorrect';
+                }
+
+                prevSpan.innerHTML = previousAnswers
+                    .map(ans => `<span class="wrong">${ans}</span>`)
+                    .join(' ');
+            });
+
+            // Обновляем номера всех примеров после добавления нового
+            document.querySelectorAll('.example').forEach((ex, idx) => {
+                ex.querySelector('.number').textContent = (idx + 1) + '.';
+            });
+
+            addInputHandlers(); // чтобы новый пример тоже получил обработчики
+        }
+
+        generateBtn.addEventListener('click', generateExamples);
+        checkBtn.addEventListener('click', checkAnswers);
+
+        generateExamples();
+    </script>
+</body>
+
+</html>
